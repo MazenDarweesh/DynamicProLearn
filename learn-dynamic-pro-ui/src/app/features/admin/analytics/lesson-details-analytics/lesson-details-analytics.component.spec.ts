@@ -1,4 +1,8 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { LessonDetailsAnalyticsComponent } from './lesson-details-analytics.component';
 
@@ -8,7 +12,19 @@ describe('LessonDetailsAnalyticsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [LessonDetailsAnalyticsComponent]
+      imports: [LessonDetailsAnalyticsComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ id: 'test-lesson-id' }) },
+            paramMap: of(convertToParamMap({ id: 'test-lesson-id' })),
+          },
+        },
+      ],
     })
     .compileComponents();
 
