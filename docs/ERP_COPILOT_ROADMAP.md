@@ -1,6 +1,6 @@
 # ERP Copilot: Roadmap & Checklist (شاشة المشتريات 289 ➔ التحول إلى MCP Option B-Lite)
 
-**آخر تحديث:** 2026-11-17 | **حجم الحزمة الحالي:** `798.1 KB` | **اختبارات الأمان (.NET):** `9 / 9 Passed` | **البرانش النشط:** `feat/mcp-copilot-phase0`
+**آخر تحديث:** 2026-11-22 | **حجم الحزمة الحالي:** `676.3 KB` | **اختبارات الأمان (.NET):** `9 / 9 Passed` | **اختبارات الباك إند (unit):** `150 passed` | **البرانشات النشطة:** `feat/copilot-general-chat-ui` (`bde4627`) & `feat/general-chat-stream` (`e04c0ac`)
 
 ---
 
@@ -117,7 +117,7 @@
 ## 7. ديون معروفة (تُراجع كل Wave)
 - [ ] 13 فشلاً في اختبارات مكونات LMS عامة (`NullInjectorError: HttpClient`)
 - [ ] أي fallback في Host Bridge يخالف الـ registry (يُجرد دورياً)
-- [ ] مراجعة حجم الحزمة قبل Wave 4 (الهدف: عدم تجاوز `800 KB`، الحالي `798.1 KB` — هامش `1.9 KB` فقط)
+- [x] مراجعة حجم الحزمة قبل Wave 4: تحقق الهدف (`< 800 KB`) بهامش واسع — الحجم الحالي **`676.3 KB`** (`-121.8 KB` بعد أرشفة واجهات DOM/v250 القديمة في Commit `13c900f`)
 
 ---
 
@@ -140,8 +140,17 @@
   - [ ] **معلق قبل الـ PR للـ Lead:** تأكيد نجاح `dotnet build` و`ng build` (`0 Errors`)، والتأكد من `git rm --cached` لـ `appsettings.development.json` وتدوير الأسرار المكشوفة (`sa`, `SigningKey`, `SchemaPipelineUser`), وإرسال `LmsSsoSigningKey` للـ dev.
 - [ ] **Cutover النهائي (بعد تفعيل `ssoToken`):** تعيين `AllowLegacyErpLogin = false` في `appsettings.Development.json` وحذف فرع `u/p` من `AuthService.cs`.
 
-### 8.3 الخطوات الجاهزة للتنفيذ في `LMS_CO_Pilot` (بدون انتظار)
-- [ ] **المسار B — أساس `Step 1` (على برانش `feat/mcp-client-foundation`):**
-  - إضافة `mcp` و`langchain-mcp-adapters` في `pyproject.toml` + إعدادات `MCP_*` في `src/core/config.py`.
-  - بناء `oauth_store.py` (تخزين مشفّر في Postgres لكل `(tenant_id, user_id)`) و`client_factory.py` (قراءة فقط أولاً، حجب `commit_*`, سقف حجم رد `read_page`، وتسجيل `trace_id` في `session_telemetry.py` بدون توكنات) + Unit tests.
-- [ ] **المسار C — بنك التقييم (`tests/eval/mcp_eval_set.jsonl`):** تجهيز 50 سؤالاً (فصحى + عامية مصرية: مبيعات، مشتريات، مخازن، حسابات، شروحات `knowledge_search`، وأسئلة رفض) لمقارنة `GPT-5 mini` / `Haiku 5.5` / `Qwen 3.5` فور وصول رابط الشركة التجريبية (`/c/<code>/mcp`).
+### 8.3 ما تم إنجازه وما تبقى في `LMS_CO_Pilot` و `DynamicProLearn` (المساران B و C)
+- [x] **المسار B — أساس `Step 1` و Unified General Chat في `LMS_CO_Pilot` (`feat/general-chat-stream`, HEAD `e04c0ac`):**
+  - `431de75`: إضافة `mcp` و`langchain-mcp-adapters`، وإعدادات `MCP_*` في `src/core/config.py`، وبناء `oauth_store.py` (تشفير Fernet معزول لكل `(tenant_id, user_id)` في PostgreSQL) و`client_factory.py` (12 أداة قراءة فقط، حجب 4 أدوات تعديل `commit_*`/`restore_word_template`، واقتطاع `read_page` عند `12,000` حرف).
+  - `e4b1222`, `a11c410`, `b3967db`: بناء نقطة البث الموحدة `POST /v1/erp/chat/stream` مع مصنع مزودين متعدد (`Google Gemini` / `Groq` / `Anthropic`) و`Prompt Caching` تلقائي للبرومبت الثابت.
+  - `bc80cc5`, `1dac545`, `f7fb94d`, `3888e86`, `38eb528`: إضافة المسار السريع الشامل لجميع الـ 821 شاشة (`< 5ms` RAM بدون نداء LLM ثانٍ)، وحارس `503`/`429`، ومنع عرض المصادر في الإجابات العامة أو السلبية، وتكييف وصف `search_lms_lessons` مع وضع `MCP`.
+  - `a443b1d`, `e04c0ac`: حل تصادم الـ **121** `screen_key` المكرر في `forms_catalog_service.py` و`erp_service.py` (`Sales Types` -> `244` لا `6055`)، وإضافة مرادفات سندات الصرف والقبض (`302`, `303`)، ومنع تلوث تاريخ المحادثة في `navigate_erp_screen`، وحل الضمائر (`افتحها` / `افتحه`) من آخر سؤال/رد مباشر فقط.
+- [x] **واجهة الدردشة الموحدة وتنقل الـ Bridge في `DynamicProLearn` (`feat/copilot-general-chat-ui`, HEAD `bde4627`):**
+  - `bacb30b`, `33ee91a`, `0f471dc`: واجهة الدردشة الموحدة في `copilot-chat.component.*` مع Starter Prompts والمايك المصري (`ar-EG` Web Speech API).
+  - `13c900f`, `2c7096c`: أرشفة واجهات DOM/v250 القديمة لتقليص الحزمة إلى **`676.3 KB`** (`public/lms-copilot.bundle.js`) وإلحاق الـ Retry في الأسفل مع Scroll Focus تلقائي.
+  - `9cdf32d`, `bde4627`: تجاهل الـ placeholders الوهمية `screen-<id>` بدون عنوان، وإجبار التنقل عند اختيار أزرار الشات، وإعطاء الأولوية لكتالوج `bridge.listScreens()` وتجاهل تبويبات `.dp-hdr__tab` المفتوحة.
+  - **التحقق الحي والآلي:** جلسة حية `session_20261119_155539_4j7m.jsonl` + `session_chat_76f1a06dc832.jsonl` (`33–41ms` لأدوات التنقل، فتح `244`/`289`/`302`/`303` بدقة)، و`150 passed` في `pytest tests/unit/`، و`19 / 19 SUCCESS` في Karma المستهدف، و`tsc` Exit `0`.
+- [ ] **المسار C — التفعيل الحي وبنك التقييم (`tests/eval/mcp_eval_set.jsonl`):**
+  - ربط رابط MCP الحي للشركة التجريبية (`/c/<code>/mcp`) وتفعيل `MCP_ENABLED=True`.
+  - تجهيز 50 سؤالاً (فصحى + عامية مصرية: مبيعات، مشتريات، مخازن، حسابات، شروحات `knowledge_search`، وأسئلة رفض) لمقارنة دقة وزمن الموديلات.
