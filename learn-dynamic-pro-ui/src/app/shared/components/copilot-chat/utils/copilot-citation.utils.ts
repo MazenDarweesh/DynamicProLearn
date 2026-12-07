@@ -102,7 +102,7 @@ export function renderCopilotMessageText(msg: RenderableChatMessage): string {
     return msg._cachedRenderedMarkdown;
   }
 
-  const citationRegex = /\[([0-9]+(?:\s*,\s*[0-9]+)*)\]/g;
+  const citationRegex = /(?<![\[\\])`?\[{1,2}([0-9]+(?:\s*,\s*[0-9]+)*)\]{1,2}`?(?!\s*[\(\]])/g;
   const rendered = msg.text.replace(citationRegex, (_match, group) => {
     const numbers = group.split(',').map((s: string) => parseInt(s.trim(), 10));
     const formattedLinks = numbers.map((num: number) => {
@@ -110,8 +110,8 @@ export function renderCopilotMessageText(msg: RenderableChatMessage): string {
       if (sourceIndex >= 0 && sourceIndex < msg.sources!.length) {
         const src = msg.sources![sourceIndex];
         const url = buildCopilotSourceUrl(src);
-        const label = formatCopilotSourceLabel(src, sourceIndex);
-        return `[\[${num}\]](${url} "${label}")`;
+        const safeLabel = formatCopilotSourceLabel(src, sourceIndex).replace(/["\\]/g, '').trim();
+        return `[\\[${num}\\]](${url} "${safeLabel}")`;
       }
       return `[${num}]`;
     });
