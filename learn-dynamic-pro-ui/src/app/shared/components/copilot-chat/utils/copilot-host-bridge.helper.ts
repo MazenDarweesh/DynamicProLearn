@@ -9,6 +9,7 @@ export interface HostAttributesSnapshot {
   u?: string;
   p?: string;
   token?: string;
+  ssoToken?: string;
   hideHeader?: boolean;
   inline?: boolean;
   useUnifiedChat?: boolean;
@@ -51,6 +52,7 @@ export function readHostElementAttributes(
     u: clean(current.u || getAttr('u', 'u')),
     p: clean(current.p || getAttr('p', 'p')),
     token: clean(current.token || getAttr('token', 'token')),
+    ssoToken: clean(current.ssoToken || getAttr('sso-token', 'ssoToken')),
     hideHeader: hideHeaderAttr != null ? hideHeaderAttr === 'true' || hideHeaderAttr === '' : current.hideHeader,
     inline: inlineAttr != null ? inlineAttr === 'true' || inlineAttr === '' : current.inline,
     useUnifiedChat: hasUnifiedAttr

@@ -11,6 +11,7 @@ using LearnDynamicPro.Infrastructure.Identity;
 using LearnDynamicPro.Infrastructure.Persistence;
 using LearnDynamicPro.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -128,15 +129,63 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Configure CORS for Angular & ERP integration testing (allows localhost ports, devtunnels, and LAN IPs)
+// Configure Forwarded Headers for reverse-proxy / TLS-termination deployments (Nginx, Cloudflare)
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Configure CORS: allow all origins in Development; require explicit Cors:AllowedOrigins in non-Development
+var corsAllowedOrigins = (builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
+    .SelectMany(origin => origin.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    .Select(origin => origin.TrimEnd('/'))
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (corsAllowedOrigins.Length == 0)
+{
+    var rawCorsOrigins = builder.Configuration["Cors:AllowedOrigins"];
+    if (!string.IsNullOrWhiteSpace(rawCorsOrigins))
+    {
+        corsAllowedOrigins = rawCorsOrigins
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(origin => origin.TrimEnd('/'))
+            .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+}
+
+if (!builder.Environment.IsDevelopment() && corsAllowedOrigins.Length == 0)
+{
+    Log.Warning("Cors:AllowedOrigins is empty in {Environment}; cross-origin CORS requests will be denied.",
+        builder.Environment.EnvironmentName);
+}
+
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAngularApp",
-        policy => policy
-            .SetIsOriginAllowed(_ => true)
-            .AllowAnyMethod()
-            .AllowAnyHeader()
-            .AllowCredentials());
+    options.AddPolicy("AllowAngularApp", policy =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            policy
+                .SetIsOriginAllowed(_ => true)
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+        else if (corsAllowedOrigins.Length > 0)
+        {
+            policy
+                .WithOrigins(corsAllowedOrigins)
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+    });
 });
 
 // Configure Swagger/OpenApi
@@ -179,6 +228,7 @@ using (var scope = app.Services.CreateScope())
 
 // Configure the HTTP request pipeline.
 app.UseCors("AllowAngularApp");
+app.UseForwardedHeaders();
 
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseMiddleware<LogContextEnrichmentMiddleware>();
@@ -188,7 +238,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
-else
+else if (builder.Configuration.GetValue("UseHttpsRedirection", false))
 {
     app.UseHttpsRedirection();
 }

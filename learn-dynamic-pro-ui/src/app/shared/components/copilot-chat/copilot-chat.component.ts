@@ -193,7 +193,7 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes['token'] || changes['ssoToken'] || changes['apiUrl'] || changes['backendUrl'] || changes['erpKey'] || changes['activeScreenKey'] || changes['lmsPageId'] || changes['u'] || changes['p'] || changes['inline'] || changes['hideHeader'] || changes['useUnifiedChat']) {
-      this.readAttributesFromHost();
+      this.readAttributesFromHost(true);
       this.applyInputs();
       if (changes['apiUrl']) {
         this.checkAiReadiness();
@@ -203,7 +203,7 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
 
   private attrObserver?: MutationObserver;
 
-  private readAttributesFromHost() {
+  private readAttributesFromHost(preferHostAttrs = false) {
     const snap = readHostElementAttributes(this.elRef?.nativeElement, {
       apiUrl: this.apiUrl,
       backendUrl: this.backendUrl,
@@ -213,6 +213,7 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
       u: this.u,
       p: this.p,
       token: this.token,
+      ssoToken: this.ssoToken,
       hideHeader: this.hideHeader,
       inline: this.inline,
       useUnifiedChat: this.useUnifiedChat
@@ -225,9 +226,14 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
     this.u = snap.u;
     this.p = snap.p;
     this.token = snap.token;
-    const hostEl: HTMLElement | undefined = this.elRef?.nativeElement;
-    const attrSsoToken = hostEl?.getAttribute('sso-token') ?? hostEl?.getAttribute('ssoToken');
-    if (attrSsoToken) this.ssoToken = attrSsoToken;
+    this.ssoToken = snap.ssoToken;
+    if (preferHostAttrs) {
+      const hostEl: HTMLElement | undefined = this.elRef?.nativeElement;
+      const attrSsoToken = hostEl?.getAttribute('sso-token') ?? hostEl?.getAttribute('ssoToken');
+      if (attrSsoToken?.trim()) {
+        this.ssoToken = attrSsoToken.trim().replace(/[<>]/g, '');
+      }
+    }
     if (snap.hideHeader != null) this.hideHeader = snap.hideHeader;
     if (snap.inline != null) this.inline = snap.inline;
     if (snap.useUnifiedChat != null) this.useUnifiedChat = snap.useUnifiedChat;
@@ -245,7 +251,7 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
       const prevU = this.u;
       const prevP = this.p;
 
-      this.readAttributesFromHost();
+      this.readAttributesFromHost(true);
 
       const authOrUrlChanged =
         this.apiUrl !== prevApiUrl ||
@@ -303,9 +309,9 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
       this.isAuthenticating = false;
       this.authError = null;
       this.topFilterBar?.loadFilters(true);
-    } else if (this.ssoToken && !this.authService.isAuthenticated()) {
+    } else if (this.ssoToken && !this.authService.isAuthenticated() && !this.isAuthenticating) {
       this.performErpLogin(null, null, this.erpKey || null, this.ssoToken);
-    } else if (this.u && this.p && !this.authService.isAuthenticated()) {
+    } else if (this.u && this.p && !this.authService.isAuthenticated() && !this.isAuthenticating) {
       this.performErpLogin(this.u, this.p, this.erpKey || null);
     }
   }
@@ -390,9 +396,9 @@ export class CopilotChatComponent implements OnInit, OnChanges, OnDestroy {
       const ssoToken = queryParams.get('ssoToken');
       const u = queryParams.get('u');
       const p = queryParams.get('p');
-      if (ssoToken && !this.authService.isAuthenticated()) {
+      if (ssoToken && !this.authService.isAuthenticated() && !this.isAuthenticating) {
         this.performErpLogin(null, null, queryErpKey || null, ssoToken);
-      } else if (u && p && !this.authService.isAuthenticated()) {
+      } else if (u && p && !this.authService.isAuthenticated() && !this.isAuthenticating) {
         this.performErpLogin(u, p, queryErpKey || null);
       }
 

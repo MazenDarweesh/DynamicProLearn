@@ -8,6 +8,7 @@ WORKDIR /app
 COPY learn-dynamic-pro-ui/package*.json ./
 RUN npm ci
 COPY learn-dynamic-pro-ui/ ./
+RUN npm run build:element
 RUN npm run build -- --configuration production
 
 # Stage 2: Build Backend (.NET 10)
